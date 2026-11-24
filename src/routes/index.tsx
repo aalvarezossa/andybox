@@ -5,6 +5,7 @@ import type { User } from "@supabase/supabase-js";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
+import { useKeyboardViewport } from "@/hooks/use-keyboard-viewport";
 import { preguntar } from "@/lib/chat-client";
 import { ocultarDatos } from "@/lib/privacidad";
 
@@ -70,9 +71,20 @@ function Chat() {
   const [menuOpen, setMenuOpen] = useState(false);
   const hydrated = useRef(false);
   const end = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+  // Área visible real: en móvil se encoge cuando el teclado está abierto.
+  const kb = useKeyboardViewport();
+  const kbOpen = kb?.open ?? false;
 
   const msgs = temp ? tempMsgs : convs.find((c) => c.id === activeId)?.msgs ?? [];
-  useEffect(() => end.current?.scrollIntoView({ behavior: partial ? "auto" : "smooth", block: "end" }), [msgs, loading, partial]);
+  useEffect(() => end.current?.scrollIntoView({ behavior: partial ? "auto" : "smooth", block: "end" }), [msgs, loading, partial, kb?.height]);
+  // El cuadro de texto crece con lo que se escribe.
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [input]);
 
   useEffect(() => {
     setDark(localStorage.getItem("rf-theme") === "dark");
@@ -203,7 +215,7 @@ function Chat() {
   );
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-background text-foreground">
+    <div className="fixed inset-x-0 top-0 flex h-dvh overflow-hidden bg-background text-foreground" style={kb ? { height: kb.height, top: kb.top } : undefined}>
       <aside className="hidden w-64 shrink-0 flex-col border-r border-border bg-sidebar p-4 md:flex">{sidebarContent}</aside>
       {menuOpen && (
         <div className="fixed inset-0 z-40 flex bg-foreground/40 md:hidden" onClick={() => setMenuOpen(false)}>
@@ -232,17 +244,17 @@ function Chat() {
           </div>
         </header>
 
-        <div className="flex-1 overflow-y-auto">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {msgs.length === 0 && !loading ? (
             temp ? (
               <div className="mx-auto flex min-h-full max-w-xl flex-col items-center justify-center px-4 py-8 text-center">
-                <div className="mb-4 rounded-full bg-secondary p-4 shadow-soft"><Ghost className="h-8 w-8 text-primary" /></div>
+                <div className={`mb-4 rounded-full bg-secondary p-4 shadow-soft ${kbOpen ? "hidden" : ""}`}><Ghost className="h-8 w-8 text-primary" /></div>
                 <h1 className="text-balance font-display text-2xl font-semibold sm:text-3xl">Chat temporal</h1>
                 <p className="mt-2 text-sm text-muted-foreground">Esta conversación no se guardará en tu historial y se borrará al salir de este modo.</p>
               </div>
             ) : (
               <div className="mx-auto flex min-h-full max-w-2xl flex-col items-center justify-center px-4 py-8 text-center">
-                <div className="mb-4 rounded-full bg-secondary p-4 shadow-soft"><Flower2 className="h-8 w-8 text-primary" /></div>
+                <div className={`mb-4 rounded-full bg-secondary p-4 shadow-soft ${kbOpen ? "hidden" : ""}`}><Flower2 className="h-8 w-8 text-primary" /></div>
                 <h1 className="text-balance font-display text-2xl font-semibold sm:text-3xl">{user ? `¿En qué te ayudo hoy, ${name.split(" ")[0]}?` : "¿En qué te ayudo hoy?"}</h1>
                 <p className="mt-2 text-sm text-muted-foreground">Soy AndyBox, un asistente de IA. Busco en internet y te cuento de dónde salió cada respuesta.</p>
                 <div className="mt-6 grid w-full gap-2.5 sm:mt-8 sm:grid-cols-2 sm:gap-3">
@@ -282,15 +294,15 @@ function Chat() {
           )}
         </div>
 
-        <div className="px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4 sm:pb-4">
+        <div className={`shrink-0 px-3 sm:px-4 sm:pb-4 ${kbOpen ? "pb-2" : "pb-[max(0.75rem,env(safe-area-inset-bottom))]"}`}>
           <form onSubmit={(e) => { e.preventDefault(); send(input); }} className="mx-auto flex max-w-3xl items-end gap-2 rounded-3xl border border-border bg-card p-2 pl-4 shadow-soft focus-within:ring-2 focus-within:ring-ring">
             <label htmlFor="q" className="sr-only">Escribe tu pregunta</label>
-            <textarea id="q" rows={1} value={input} onChange={(e) => setInput(e.target.value)}
+            <textarea id="q" ref={box} rows={1} enterKeyHint="send" value={input} onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }}
-              placeholder="Pregunta lo que quieras" className="max-h-40 min-w-0 flex-1 resize-none bg-transparent py-2 text-base outline-none sm:text-sm placeholder:text-muted-foreground" />
+              placeholder="Pregunta lo que quieras" className={`${kbOpen ? "max-h-24" : "max-h-40"} min-w-0 flex-1 resize-none bg-transparent py-2 text-base outline-none sm:text-sm placeholder:text-muted-foreground`} />
             <button type="submit" disabled={!input.trim() || loading} aria-label="Enviar" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground disabled:opacity-40"><ArrowUp className="h-4 w-4" /></button>
           </form>
-          <p className="mt-2 text-balance text-center text-[11px] leading-snug text-muted-foreground sm:text-xs">AndyBox es una IA y puede cometer errores. Revisa siempre la fuente. Ocultamos correos, celulares y documentos.</p>
+          {!kbOpen && <p className="mt-2 text-balance text-center text-[11px] leading-snug text-muted-foreground sm:text-xs">AndyBox es una IA y puede cometer errores. Revisa siempre la fuente. Ocultamos correos, celulares y documentos.</p>}
         </div>
       </main>
 
