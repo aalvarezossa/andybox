@@ -1,3 +1,5 @@
 - [x] Chat adaptado a celulares, tablets y pantallas grandes
 - [x] Respuestas que aparecen mientras se escriben
 - [x] Chat cómodo en móvil con el teclado abierto
+- [x] Corregir el error del chat en celulares
+- [ ] Publicar con la dirección andybox.lovable.app
