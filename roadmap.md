@@ -1,0 +1,2 @@
+- [x] Chat adaptado a celulares, tablets y pantallas grandes
+- [x] Respuestas que aparecen mientras se escriben

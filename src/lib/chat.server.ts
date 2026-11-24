@@ -1,13 +1,13 @@
 import { createOpenAI } from "@ai-sdk/openai";
 import { APICallError, streamText, type ModelMessage } from "ai";
 
-import type { ChatResult, ChatSource } from "./chat.functions";
+import type { ChatEvent, ChatSource } from "./chat.schema";
 import { avisoGeneracion, esAltoImpacto, ocultarDatos } from "./privacidad";
+import { SIN_RESPUESTA, textoVisible } from "./respuesta";
 import { createLovableAiGatewayRunIdFetch } from "./run-id.server";
 
 const GATEWAY_URL = "https://ai.gateway.lovable.dev/v1";
 const MODEL = "openai/gpt-6.1-sol";
-const SIN_RESPUESTA = "SIN_RESPUESTA";
 const MAX_FUENTES = 5;
 
 const instructions = (hoy: string) => `Eres AndyBox, un asistente que responde preguntas en español buscando en internet. Hoy es ${hoy}.
@@ -33,12 +33,16 @@ function mensajeDeError(error: unknown): string {
   return "No pudimos conectar con el servicio de IA. Tu pregunta no se perdió.";
 }
 
-export async function answerQuestion(
+/** Emite el texto visible a medida que llega y termina con el resultado completo. */
+export async function* answerEvents(
   rawQuestion: string,
   history: { role: "user" | "assistant"; text: string }[],
-): Promise<ChatResult> {
+): AsyncGenerator<ChatEvent> {
   const apiKey = process.env["LOVABLE_API_KEY"];
-  if (!apiKey) return { kind: "error", message: "Falta configurar el servicio de IA." };
+  if (!apiKey) {
+    yield { t: "done", result: { kind: "error", message: "Falta configurar el servicio de IA." } };
+    return;
+  }
 
   // Los datos personales se ocultan antes de salir hacia el modelo, también en el historial.
   const question = ocultarDatos(rawQuestion);
@@ -76,14 +80,23 @@ export async function answerQuestion(
       },
     });
 
-    const raw = await result.text;
+    let raw = "";
+    let shown = "";
+    for await (const delta of result.textStream) {
+      raw += delta;
+      const visible = textoVisible(raw, false);
+      if (visible === shown) continue;
+      shown = visible;
+      yield { t: "text", text: visible };
+    }
     if (streamError) throw streamError;
 
-    // Quita enlaces que el modelo haya dejado en el texto: las fuentes se muestran aparte.
-    const text = raw
-      .replace(/\s*\(?\[[^\]]*\]\(https?:\/\/[^)\s]+\)\)?/g, "")
-      .trim();
-    if (!text || text.includes(SIN_RESPUESTA)) return { kind: "unknown", altoImpacto };
+    // Las fuentes se muestran aparte: el texto final va sin enlaces.
+    const text = textoVisible(raw, true);
+    if (!text || text.includes(SIN_RESPUESTA)) {
+      yield { t: "done", result: { kind: "unknown", altoImpacto } };
+      return;
+    }
 
     // Una fuente por sitio: así el aviso cuenta lo mismo que se muestra.
     const seen = new Set<string>();
@@ -96,10 +109,10 @@ export async function answerQuestion(
     }
 
     const nombres = sources.map((s) => host(s.url));
-    return { kind: "answer", text, sources, aviso: avisoGeneracion(nombres), altoImpacto };
+    yield { t: "done", result: { kind: "answer", text, sources, aviso: avisoGeneracion(nombres), altoImpacto } };
   } catch (error) {
     const cause = streamError ?? error;
     console.error("[AndyBox] fallo al responder", cause);
-    return { kind: "error", message: mensajeDeError(cause) };
+    yield { t: "done", result: { kind: "error", message: mensajeDeError(cause) } };
   }
 }

@@ -1,12 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, Bot, FileText, Flower2, RotateCcw, UserRound, AlertTriangle, HelpCircle, Plus, Moon, Sun, Ghost, ThumbsUp, ThumbsDown, Pencil, LogOut, X, MessageSquare, Menu, ShieldAlert, Info } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
-import { askAndyBox } from "@/lib/chat.functions";
+import { preguntar } from "@/lib/chat-client";
 import { ocultarDatos } from "@/lib/privacidad";
 
 export const Route = createFileRoute("/")({
@@ -63,16 +62,17 @@ function Chat() {
   const [tempMsgs, setTempMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  // Texto de la respuesta que se está escribiendo en este momento.
+  const [partial, setPartial] = useState("");
   const [dark, setDark] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [loginOpen, setLoginOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const hydrated = useRef(false);
   const end = useRef<HTMLDivElement>(null);
-  const ask = useServerFn(askAndyBox);
 
   const msgs = temp ? tempMsgs : convs.find((c) => c.id === activeId)?.msgs ?? [];
-  useEffect(() => end.current?.scrollIntoView({ behavior: "smooth" }), [msgs, loading]);
+  useEffect(() => end.current?.scrollIntoView({ behavior: partial ? "auto" : "smooth", block: "end" }), [msgs, loading, partial]);
 
   useEffect(() => {
     setDark(localStorage.getItem("rf-theme") === "dark");
@@ -106,14 +106,16 @@ function Chat() {
 
   const respond = async (target: string, q: string, prior: Msg[]) => {
     setLoading(true);
+    setPartial("");
     let data: BotData;
     try {
-      const r = await ask({ data: { question: q, history: toHistory(prior) } });
+      const r = await preguntar({ question: q, history: toHistory(prior) }, setPartial);
       data = r.kind === "error" ? { kind: "error", retry: q, message: r.message } : r;
     } catch {
       data = { kind: "error", retry: q };
     }
     apply(target, (m) => [...m, { id: nid(), role: "bot", data }]);
+    setPartial("");
     setLoading(false);
   };
 
@@ -171,7 +173,7 @@ function Chat() {
         <Plus className="h-4 w-4" /> Nueva conversación
       </button>
       <p className="mt-6 px-2 text-xs uppercase tracking-wide text-muted-foreground">Recientes</p>
-      <ul className="mt-2 space-y-1 overflow-y-auto text-sm">
+      <ul className="mt-2 min-h-0 flex-1 space-y-1 overflow-y-auto text-sm">
         {convs.filter((c) => c.msgs.length).map((c) => (
           <li key={c.id}>
             <button onClick={() => { setTemp(false); setActiveId(c.id); setMenuOpen(false); }}
@@ -181,7 +183,7 @@ function Chat() {
           </li>
         ))}
       </ul>
-      <div className="mt-auto space-y-3">
+      <div className="mt-4 shrink-0 space-y-3">
         <div className="rounded-xl bg-secondary p-3 text-xs text-secondary-foreground">
           <Bot className="mb-1 h-4 w-4" /> Estás hablando con una <strong>IA</strong>. Puede equivocarse: verifica la fuente.
         </div>
@@ -201,27 +203,27 @@ function Chat() {
   );
 
   return (
-    <div className="flex h-screen bg-background text-foreground">
-      <aside className="hidden w-64 flex-col border-r border-border bg-sidebar p-4 md:flex">{sidebarContent}</aside>
+    <div className="flex h-dvh overflow-hidden bg-background text-foreground">
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-border bg-sidebar p-4 md:flex">{sidebarContent}</aside>
       {menuOpen && (
         <div className="fixed inset-0 z-40 flex bg-foreground/40 md:hidden" onClick={() => setMenuOpen(false)}>
-          <aside className="flex w-64 flex-col border-r border-border bg-sidebar p-4" onClick={(e) => e.stopPropagation()}>{sidebarContent}</aside>
+          <aside className="flex w-72 max-w-[85vw] flex-col border-r border-border bg-sidebar p-4" onClick={(e) => e.stopPropagation()}>{sidebarContent}</aside>
         </div>
       )}
 
-      <main className="flex flex-1 flex-col">
-        <header className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
-          <div className="flex items-center gap-2 md:hidden">
-            <button onClick={() => setMenuOpen(true)} aria-label="Abrir historial" className="rounded-lg p-1 hover:bg-muted"><Menu className="h-5 w-5" /></button>
-            <Flower2 className="h-5 w-5 text-primary" /><span className="font-display font-semibold">AndyBox</span>
+      <main className="flex min-w-0 flex-1 flex-col">
+        <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b border-border px-3 py-2.5 sm:px-4 sm:py-3 md:flex md:justify-between">
+          <div className="flex min-w-0 items-center gap-2 md:hidden">
+            <button onClick={() => setMenuOpen(true)} aria-label="Abrir historial" className="shrink-0 rounded-lg p-1.5 hover:bg-muted"><Menu className="h-5 w-5" /></button>
+            <Flower2 className="h-5 w-5 shrink-0 text-primary" /><span className="truncate font-display font-semibold">AndyBox</span>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1 text-xs font-medium text-secondary-foreground">
+          <span className="hidden items-center gap-1.5 rounded-full bg-secondary px-3 py-1 text-xs font-medium text-secondary-foreground md:inline-flex">
             <Bot className="h-3.5 w-3.5" /> Asistente con IA
           </span>
-          <div className="flex items-center gap-1">
-            <button onClick={toggleTemp} aria-pressed={temp}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${temp ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-muted"}`}>
-              <Ghost className="h-3.5 w-3.5" /> Chat temporal
+          <div className="flex shrink-0 items-center gap-1">
+            <button onClick={toggleTemp} aria-pressed={temp} aria-label="Chat temporal" title="Chat temporal"
+              className={`inline-flex items-center gap-1.5 rounded-full border p-1.5 text-xs sm:px-3 sm:py-1 ${temp ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-muted"}`}>
+              <Ghost className="h-4 w-4 sm:h-3.5 sm:w-3.5" /><span className="hidden sm:inline">Chat temporal</span>
             </button>
             <button onClick={() => setDark((d) => !d)} aria-label={dark ? "Activar modo claro" : "Activar modo oscuro"} className="rounded-full border border-border p-1.5 hover:bg-muted">
               {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
@@ -233,31 +235,41 @@ function Chat() {
         <div className="flex-1 overflow-y-auto">
           {msgs.length === 0 && !loading ? (
             temp ? (
-              <div className="mx-auto flex h-full max-w-xl flex-col items-center justify-center px-4 text-center">
+              <div className="mx-auto flex min-h-full max-w-xl flex-col items-center justify-center px-4 py-8 text-center">
                 <div className="mb-4 rounded-full bg-secondary p-4 shadow-soft"><Ghost className="h-8 w-8 text-primary" /></div>
-                <h1 className="font-display text-3xl font-semibold">Chat temporal</h1>
+                <h1 className="text-balance font-display text-2xl font-semibold sm:text-3xl">Chat temporal</h1>
                 <p className="mt-2 text-sm text-muted-foreground">Esta conversación no se guardará en tu historial y se borrará al salir de este modo.</p>
               </div>
             ) : (
-              <div className="mx-auto flex h-full max-w-2xl flex-col items-center justify-center px-4 text-center">
+              <div className="mx-auto flex min-h-full max-w-2xl flex-col items-center justify-center px-4 py-8 text-center">
                 <div className="mb-4 rounded-full bg-secondary p-4 shadow-soft"><Flower2 className="h-8 w-8 text-primary" /></div>
-                <h1 className="font-display text-3xl font-semibold">{user ? `¿En qué te ayudo hoy, ${name.split(" ")[0]}?` : "¿En qué te ayudo hoy?"}</h1>
+                <h1 className="text-balance font-display text-2xl font-semibold sm:text-3xl">{user ? `¿En qué te ayudo hoy, ${name.split(" ")[0]}?` : "¿En qué te ayudo hoy?"}</h1>
                 <p className="mt-2 text-sm text-muted-foreground">Soy AndyBox, un asistente de IA. Busco en internet y te cuento de dónde salió cada respuesta.</p>
-                <div className="mt-8 grid w-full gap-3 sm:grid-cols-2">
+                <div className="mt-6 grid w-full gap-2.5 sm:mt-8 sm:grid-cols-2 sm:gap-3">
                   {SUGGESTIONS.map((s) => (
-                    <button key={s} onClick={() => send(s)} className="rounded-2xl border border-border bg-card p-4 text-left text-sm transition hover:-translate-y-0.5 hover:bg-muted hover:shadow-soft">{s}</button>
+                    <button key={s} onClick={() => send(s)} className="rounded-2xl border border-border bg-card p-3.5 text-left text-sm transition sm:p-4 hover:-translate-y-0.5 hover:bg-muted hover:shadow-soft">{s}</button>
                   ))}
                 </div>
               </div>
             )
           ) : (
-            <div className="mx-auto max-w-3xl space-y-6 px-4 py-8">
+            <div className="mx-auto w-full max-w-3xl space-y-5 px-3 py-6 sm:space-y-6 sm:px-4 sm:py-8">
               {temp && <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground"><Ghost className="h-3.5 w-3.5" /> Chat temporal · no se guardará</p>}
               {msgs.map((m) => m.role === "user"
                 ? <UserMsg key={m.id} text={m.text} disabled={loading} onEdit={(t) => edit(m.id, t)} />
                 : <BotMsg key={m.id} data={m.data} rating={m.rating} onRate={(r) => rate(m.id, r)} onRetry={retry} onSuggest={() => document.getElementById("q")?.focus()} />)}
-              {loading && (
-                <div className="flex gap-3" role="status" aria-live="polite">
+              {loading && partial && (
+                <div className="flex gap-2 sm:gap-3">
+                  <Avatar />
+                  <div className="min-w-0 flex-1 break-words text-[15px] leading-relaxed" aria-busy="true">
+                    <p className="mb-1 text-xs text-muted-foreground">AndyBox · IA</p>
+                    <AnswerText text={partial} />
+                    <span className="dot-pulse mt-2 block h-1.5 w-1.5 rounded-full bg-primary" aria-hidden="true" />
+                  </div>
+                </div>
+              )}
+              {loading && !partial && (
+                <div className="flex gap-2 sm:gap-3" role="status" aria-live="polite">
                   <Avatar />
                   <div className="flex items-center gap-2 pt-1.5 text-sm text-muted-foreground">
                     Pensando
@@ -270,15 +282,15 @@ function Chat() {
           )}
         </div>
 
-        <div className="px-4 pb-4">
+        <div className="px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4 sm:pb-4">
           <form onSubmit={(e) => { e.preventDefault(); send(input); }} className="mx-auto flex max-w-3xl items-end gap-2 rounded-3xl border border-border bg-card p-2 pl-4 shadow-soft focus-within:ring-2 focus-within:ring-ring">
             <label htmlFor="q" className="sr-only">Escribe tu pregunta</label>
             <textarea id="q" rows={1} value={input} onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }}
-              placeholder="Pregunta lo que quieras" className="max-h-40 flex-1 resize-none bg-transparent py-2 text-sm outline-none placeholder:text-muted-foreground" />
-            <button type="submit" disabled={!input.trim() || loading} aria-label="Enviar" className="grid h-9 w-9 place-items-center rounded-full bg-primary text-primary-foreground disabled:opacity-40"><ArrowUp className="h-4 w-4" /></button>
+              placeholder="Pregunta lo que quieras" className="max-h-40 min-w-0 flex-1 resize-none bg-transparent py-2 text-base outline-none sm:text-sm placeholder:text-muted-foreground" />
+            <button type="submit" disabled={!input.trim() || loading} aria-label="Enviar" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground disabled:opacity-40"><ArrowUp className="h-4 w-4" /></button>
           </form>
-          <p className="mt-2 text-center text-xs text-muted-foreground">AndyBox es una IA y puede cometer errores. Revisa siempre la fuente. Ocultamos correos, celulares y documentos.</p>
+          <p className="mt-2 text-balance text-center text-[11px] leading-snug text-muted-foreground sm:text-xs">AndyBox es una IA y puede cometer errores. Revisa siempre la fuente. Ocultamos correos, celulares y documentos.</p>
         </div>
       </main>
 
@@ -320,7 +332,7 @@ function AnswerText({ text }: { text: string }) {
 }
 
 function Avatar() {
-  return <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground"><Flower2 className="h-4 w-4" /></div>;
+  return <div className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground sm:h-8 sm:w-8"><Flower2 className="h-4 w-4" /></div>;
 }
 
 function UserMsg({ text, disabled, onEdit }: { text: string; disabled: boolean; onEdit: (t: string) => void }) {
@@ -329,9 +341,9 @@ function UserMsg({ text, disabled, onEdit }: { text: string; disabled: boolean; 
   if (editing)
     return (
       <div className="flex justify-end">
-        <div className="w-full max-w-[80%] rounded-3xl border border-border bg-muted p-3">
+        <div className="w-full rounded-3xl border border-border bg-muted p-3 sm:max-w-[80%]">
           <label className="sr-only" htmlFor="edit-msg">Editar mensaje</label>
-          <textarea id="edit-msg" autoFocus value={val} onChange={(e) => setVal(e.target.value)} rows={2} className="w-full resize-none bg-transparent text-sm outline-none" />
+          <textarea id="edit-msg" autoFocus value={val} onChange={(e) => setVal(e.target.value)} rows={2} className="w-full resize-none bg-transparent text-base outline-none sm:text-sm" />
           <div className="mt-2 flex justify-end gap-2">
             <button onClick={() => { setVal(text); setEditing(false); }} className="rounded-full border border-border bg-card px-3 py-1.5 text-sm hover:bg-secondary">Cancelar</button>
             <button disabled={!val.trim()} onClick={() => { setEditing(false); onEdit(val.trim()); }} className="rounded-full bg-primary px-3 py-1.5 text-sm text-primary-foreground disabled:opacity-40">Enviar</button>
@@ -341,17 +353,17 @@ function UserMsg({ text, disabled, onEdit }: { text: string; disabled: boolean; 
     );
   return (
     <div className="group flex items-center justify-end gap-1">
-      <button disabled={disabled} onClick={() => { setVal(text); setEditing(true); }} aria-label="Editar mensaje" className="rounded-full p-1.5 text-muted-foreground opacity-70 transition hover:bg-muted hover:opacity-100 focus:opacity-100 disabled:hidden md:opacity-0 md:group-hover:opacity-100"><Pencil className="h-3.5 w-3.5" /></button>
-      <div className="max-w-[80%] rounded-3xl bg-primary px-4 py-2.5 text-primary-foreground">{text}</div>
+      <button disabled={disabled} onClick={() => { setVal(text); setEditing(true); }} aria-label="Editar mensaje" className="shrink-0 rounded-full p-1.5 text-muted-foreground opacity-70 transition hover:bg-muted hover:opacity-100 focus:opacity-100 disabled:hidden md:opacity-0 md:group-hover:opacity-100"><Pencil className="h-3.5 w-3.5" /></button>
+      <div className="min-w-0 max-w-[85%] whitespace-pre-wrap break-words rounded-3xl bg-primary px-4 py-2.5 text-primary-foreground sm:max-w-[80%]">{text}</div>
     </div>
   );
 }
 
 function BotMsg({ data, rating, onRate, onRetry, onSuggest }: { data: BotData; rating?: "up" | "down" | undefined; onRate: (r: "up" | "down") => void; onRetry: (q: string) => void; onSuggest: () => void }) {
   return (
-    <div className="flex gap-3">
+    <div className="flex gap-2 sm:gap-3">
       <Avatar />
-      <div className="min-w-0 flex-1 text-[15px] leading-relaxed">
+      <div className="min-w-0 flex-1 break-words text-[15px] leading-relaxed">
         <p className="mb-1 text-xs text-muted-foreground">AndyBox · IA</p>
         {data.kind !== "error" && data.altoImpacto && (
           <p className="mb-2 flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm">
@@ -391,7 +403,7 @@ function BotMsg({ data, rating, onRate, onRetry, onSuggest }: { data: BotData; r
           </div>
         )}
         {data.kind !== "error" && (
-          <div className="mt-2 flex items-center gap-1 text-muted-foreground">
+          <div className="mt-2 flex flex-wrap items-center gap-1 text-muted-foreground">
             <span className="mr-1 text-xs">¿Te fue útil?</span>
             <button onClick={() => onRate("up")} aria-label="Útil" aria-pressed={rating === "up"} className={`rounded-full p-1.5 hover:bg-muted ${rating === "up" ? "bg-secondary text-primary" : ""}`}><ThumbsUp className={`h-3.5 w-3.5 ${rating === "up" ? "fill-current" : ""}`} /></button>
             <button onClick={() => onRate("down")} aria-label="No útil" aria-pressed={rating === "down"} className={`rounded-full p-1.5 hover:bg-muted ${rating === "down" ? "bg-secondary text-destructive" : ""}`}><ThumbsDown className={`h-3.5 w-3.5 ${rating === "down" ? "fill-current" : ""}`} /></button>

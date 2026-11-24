@@ -31,5 +31,6 @@ use the editor.
 
 ## Project rules
 
-- Chat answers come from `askAndyBox` (`src/lib/chat.functions.ts` → `chat.server.ts`): the model call, prompt and `LOVABLE_API_KEY` stay server-side. Why: keys and prompts must never reach the browser.
+- Chat answers stream from the `/api/chat` server route (`src/routes/api/chat.ts` → `chat.server.ts`) as one JSON event per line, read by `src/lib/chat-client.ts`; the model call, prompt and `LOVABLE_API_KEY` stay server-side. Why: keys and prompts must never reach the browser, and a server route can stream a response.
+- Answer-text cleanup (link removal, holding back unfinished text while streaming) lives in the pure `src/lib/respuesta.ts`, tested in `src/test/respuesta.test.ts`. Why: partial text must never show the no-answer keyword or broken links.
 - Privacy masking, high-impact detection and the source notice live as pure functions in `src/lib/privacidad.ts`, tested in `src/test/privacidad.test.ts`. Why: browser and server share one tested set of rules.
