@@ -77,7 +77,10 @@ function Chat() {
   const kbOpen = kb?.open ?? false;
 
   const msgs = temp ? tempMsgs : convs.find((c) => c.id === activeId)?.msgs ?? [];
-  useEffect(() => end.current?.scrollIntoView({ behavior: partial ? "auto" : "smooth", block: "end" }), [msgs, loading, partial, kb?.height]);
+  // Con llaves: algunos navegadores móviles devuelven una promesa al desplazar y el efecto no debe devolverla.
+  useEffect(() => {
+    end.current?.scrollIntoView({ behavior: partial ? "auto" : "smooth", block: "end" });
+  }, [msgs, loading, partial, kb?.height]);
   // El cuadro de texto crece con lo que se escribe.
   useEffect(() => {
     const el = box.current;
