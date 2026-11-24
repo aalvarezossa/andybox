@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- Chat answers come from `askAndyBox` (`src/lib/chat.functions.ts` → `chat.server.ts`): the model call, prompt and `LOVABLE_API_KEY` stay server-side. Why: keys and prompts must never reach the browser.
+- Privacy masking, high-impact detection and the source notice live as pure functions in `src/lib/privacidad.ts`, tested in `src/test/privacidad.test.ts`. Why: browser and server share one tested set of rules.

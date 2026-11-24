@@ -1,18 +1,21 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, Bot, FileText, Flower2, RotateCcw, UserRound, AlertTriangle, HelpCircle, Plus, Moon, Sun, Ghost, ThumbsUp, ThumbsDown, Pencil, LogOut, X, MessageSquare, Menu } from "lucide-react";
+import { ArrowUp, Bot, FileText, Flower2, RotateCcw, UserRound, AlertTriangle, HelpCircle, Plus, Moon, Sun, Ghost, ThumbsUp, ThumbsDown, Pencil, LogOut, X, MessageSquare, Menu, ShieldAlert, Info } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
+import { askAndyBox } from "@/lib/chat.functions";
+import { ocultarDatos } from "@/lib/privacidad";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Ribbonflora — Asistente con IA" },
-      { name: "description", content: "Prototipo de Ribbonflora, un asistente con IA que responde con fuentes." },
-      { property: "og:title", content: "Ribbonflora — Asistente con IA" },
-      { property: "og:description", content: "Pregunta y recibe respuestas cortas con su documento de respaldo." },
+      { title: "AndyBox — Asistente con IA" },
+      { name: "description", content: "AndyBox busca en internet y responde tus preguntas indicando sus fuentes." },
+      { property: "og:title", content: "AndyBox — Asistente con IA" },
+      { property: "og:description", content: "Pregunta y recibe respuestas cortas con las fuentes que las respaldan." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -21,40 +24,30 @@ export const Route = createFileRoute("/")({
 });
 
 // Número de WhatsApp de ejemplo: reemplazar por el real.
-const WHATSAPP_URL = "https://wa.me/573000000000?text=" + encodeURIComponent("Hola, necesito ayuda con una consulta de Ribbonflora");
+const WHATSAPP_URL = "https://wa.me/573000000000?text=" + encodeURIComponent("Hola, necesito ayuda con una consulta de AndyBox");
 
-type Answer = { kind: "answer"; text: string; bullets?: string[]; source: { title: string; url: string } };
-type BotData = Answer | { kind: "unknown" } | { kind: "error"; retry: string };
+type Source = { title: string; url: string };
+// `source` y `bullets` solo existen en conversaciones guardadas antes de conectar la IA.
+type Answer = { kind: "answer"; text: string; bullets?: string[]; source?: Source; sources?: Source[]; aviso?: string; altoImpacto?: boolean };
+type BotData = Answer | { kind: "unknown"; altoImpacto?: boolean } | { kind: "error"; retry: string; message?: string };
 type Msg =
   | { id: string; role: "user"; text: string }
   | { id: string; role: "bot"; data: BotData; rating?: "up" | "down" | undefined };
 type Conv = { id: string; title: string; msgs: Msg[] };
 
-const SUGGESTIONS = ["¿Cuándo es la sesión de IA?", "¿Dónde se publica la agenda?", "¿Cómo me inscribo a un taller?", "Simular un error del servicio"];
+const SUGGESTIONS = ["¿Qué noticias hay hoy sobre inteligencia artificial?", "¿Cuándo es el próximo festivo en Colombia?", "¿Cómo está el clima en Bogotá?", "¿Qué es el aprendizaje automático?"];
 
-const KB: { match: RegExp; a: Answer }[] = [
-  { match: /sesi[oó]n.*ia|\bia\b/i, a: { kind: "answer", text: "La sesión de IA es el **jueves 26 de noviembre**.", bullets: ["Hora: 10:00 a. m. – 12:00 m.", "Lugar: Sala 3 y transmisión en línea", "Trae tu portátil"], source: { title: "Inteligencia artificial — Wikipedia", url: "https://es.wikipedia.org/wiki/Inteligencia_artificial" } } },
-  { match: /agenda|horario/i, a: { kind: "answer", text: "La agenda se publica cada **lunes** en el portal interno.", bullets: ["Sección: Eventos › Agenda semanal"], source: { title: "Agenda (organización) — Wikipedia", url: "https://es.wikipedia.org/wiki/Agenda_(organizaci%C3%B3n)" } } },
-  { match: /inscrib|taller/i, a: { kind: "answer", text: "Puedes inscribirte desde el **formulario de talleres** hasta 48 h antes.", bullets: ["Cupos limitados a 25 personas", "Recibirás confirmación por correo"], source: { title: "Taller — Wikipedia", url: "https://es.wikipedia.org/wiki/Taller" } } },
-];
-
-const answerFor = (q: string): BotData =>
-  /error/i.test(q) ? { kind: "error", retry: q.replace(/error/gi, "").trim() || "¿Cuándo es la sesión de IA?" } : KB.find((k) => k.match.test(q))?.a ?? { kind: "unknown" };
-
-const seed = (): Conv[] => [
-  { id: "c1", title: "Horarios de sesiones", msgs: [
-    { id: "c1a", role: "user", text: "¿Cuándo es la sesión de IA?" },
-    { id: "c1b", role: "bot", data: answerFor("sesión de IA"), rating: "up" },
-    { id: "c1c", role: "user", text: "¿Y dónde veo la agenda completa?" },
-    { id: "c1d", role: "bot", data: answerFor("agenda") },
-  ] },
-  { id: "c2", title: "Inscripciones", msgs: [
-    { id: "c2a", role: "user", text: "¿Cómo me inscribo a un taller?" },
-    { id: "c2b", role: "bot", data: answerFor("taller") },
-    { id: "c2c", role: "user", text: "¿Hay parqueadero para asistentes?" },
-    { id: "c2d", role: "bot", data: { kind: "unknown" } },
-  ] },
-];
+// Últimos turnos con respuesta, para que la IA entienda preguntas de seguimiento.
+const toHistory = (msgs: Msg[]) =>
+  msgs
+    .flatMap((m): { role: "user" | "assistant"; text: string }[] =>
+      m.role === "user"
+        ? [{ role: "user" as const, text: m.text }]
+        : m.data.kind === "answer"
+          ? [{ role: "assistant" as const, text: [m.data.text, ...(m.data.bullets ?? [])].join("\n").slice(0, 4000) }]
+          : [],
+    )
+    .slice(-10);
 
 let uid = 0;
 const nid = () => `m${Date.now()}-${++uid}`;
@@ -64,7 +57,7 @@ function bold(t: string) {
 }
 
 function Chat() {
-  const [convs, setConvs] = useState<Conv[]>(seed);
+  const [convs, setConvs] = useState<Conv[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [temp, setTemp] = useState(false);
   const [tempMsgs, setTempMsgs] = useState<Msg[]>([]);
@@ -76,6 +69,7 @@ function Chat() {
   const [menuOpen, setMenuOpen] = useState(false);
   const hydrated = useRef(false);
   const end = useRef<HTMLDivElement>(null);
+  const ask = useServerFn(askAndyBox);
 
   const msgs = temp ? tempMsgs : convs.find((c) => c.id === activeId)?.msgs ?? [];
   useEffect(() => end.current?.scrollIntoView({ behavior: "smooth" }), [msgs, loading]);
@@ -110,17 +104,24 @@ function Chat() {
     else setConvs((cs) => cs.map((c) => (c.id === target ? { ...c, msgs: fn(c.msgs) } : c)));
   };
 
-  const respond = (target: string, q: string) => {
+  const respond = async (target: string, q: string, prior: Msg[]) => {
     setLoading(true);
-    setTimeout(() => {
-      apply(target, (m) => [...m, { id: nid(), role: "bot", data: answerFor(q) }]);
-      setLoading(false);
-    }, 1600);
+    let data: BotData;
+    try {
+      const r = await ask({ data: { question: q, history: toHistory(prior) } });
+      data = r.kind === "error" ? { kind: "error", retry: q, message: r.message } : r;
+    } catch {
+      data = { kind: "error", retry: q };
+    }
+    apply(target, (m) => [...m, { id: nid(), role: "bot", data }]);
+    setLoading(false);
   };
 
   const send = (q: string) => {
-    const t = q.trim();
+    // Los datos personales se ocultan antes de guardar o enviar la pregunta.
+    const t = ocultarDatos(q.trim());
     if (!t || loading) return;
+    const prior = msgs;
     let target = temp ? "temp" : activeId;
     if (!target) {
       target = nid();
@@ -131,18 +132,19 @@ function Chat() {
     const tg = target;
     apply(tg, (m) => [...m, { id: nid(), role: "user", text: t }]);
     setInput("");
-    respond(tg, t);
+    respond(tg, t, prior);
   };
 
   const cur = () => (temp ? "temp" : activeId!);
-  const retry = (q: string) => { const tg = cur(); apply(tg, (m) => m.slice(0, -1)); respond(tg, q); };
+  const retry = (q: string) => { const tg = cur(); apply(tg, (m) => m.slice(0, -1)); respond(tg, q, msgs.slice(0, -2)); };
   const rate = (id: string, r: "up" | "down") =>
     apply(cur(), (m) => m.map((x) => (x.id === id && x.role === "bot" ? { ...x, rating: x.rating === r ? undefined : r } : x)));
   const edit = (id: string, text: string) => {
     if (loading) return;
     const tg = cur();
-    apply(tg, (m) => { const i = m.findIndex((x) => x.id === id); return [...m.slice(0, i), { id, role: "user", text }]; });
-    respond(tg, text);
+    const t = ocultarDatos(text);
+    apply(tg, (m) => { const i = m.findIndex((x) => x.id === id); return [...m.slice(0, i), { id, role: "user", text: t }]; });
+    respond(tg, t, msgs.slice(0, msgs.findIndex((x) => x.id === id)));
   };
 
   const newChat = () => { setTemp(false); setActiveId(null); };
@@ -161,7 +163,7 @@ function Chat() {
       <div className="flex items-center justify-between px-2 py-1">
         <div className="flex items-center gap-2">
           <Flower2 className="h-6 w-6 text-primary" />
-          <span className="font-display text-xl font-semibold">Ribbonflora</span>
+          <span className="font-display text-xl font-semibold">AndyBox</span>
         </div>
         {menuOpen && <button onClick={() => setMenuOpen(false)} aria-label="Cerrar menú" className="rounded-lg p-1 hover:bg-secondary md:hidden"><X className="h-4 w-4" /></button>}
       </div>
@@ -211,7 +213,7 @@ function Chat() {
         <header className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
           <div className="flex items-center gap-2 md:hidden">
             <button onClick={() => setMenuOpen(true)} aria-label="Abrir historial" className="rounded-lg p-1 hover:bg-muted"><Menu className="h-5 w-5" /></button>
-            <Flower2 className="h-5 w-5 text-primary" /><span className="font-display font-semibold">Ribbonflora</span>
+            <Flower2 className="h-5 w-5 text-primary" /><span className="font-display font-semibold">AndyBox</span>
           </div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1 text-xs font-medium text-secondary-foreground">
             <Bot className="h-3.5 w-3.5" /> Asistente con IA
@@ -240,7 +242,7 @@ function Chat() {
               <div className="mx-auto flex h-full max-w-2xl flex-col items-center justify-center px-4 text-center">
                 <div className="mb-4 rounded-full bg-secondary p-4 shadow-soft"><Flower2 className="h-8 w-8 text-primary" /></div>
                 <h1 className="font-display text-3xl font-semibold">{user ? `¿En qué te ayudo hoy, ${name.split(" ")[0]}?` : "¿En qué te ayudo hoy?"}</h1>
-                <p className="mt-2 text-sm text-muted-foreground">Soy Ribbonflora, un asistente de IA. Respondo con base en documentos oficiales.</p>
+                <p className="mt-2 text-sm text-muted-foreground">Soy AndyBox, un asistente de IA. Busco en internet y te cuento de dónde salió cada respuesta.</p>
                 <div className="mt-8 grid w-full gap-3 sm:grid-cols-2">
                   {SUGGESTIONS.map((s) => (
                     <button key={s} onClick={() => send(s)} className="rounded-2xl border border-border bg-card p-4 text-left text-sm transition hover:-translate-y-0.5 hover:bg-muted hover:shadow-soft">{s}</button>
@@ -253,7 +255,7 @@ function Chat() {
               {temp && <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground"><Ghost className="h-3.5 w-3.5" /> Chat temporal · no se guardará</p>}
               {msgs.map((m) => m.role === "user"
                 ? <UserMsg key={m.id} text={m.text} disabled={loading} onEdit={(t) => edit(m.id, t)} />
-                : <BotMsg key={m.id} data={m.data} rating={m.rating} onRate={(r) => rate(m.id, r)} onRetry={retry} onSuggest={(s) => setInput(s)} />)}
+                : <BotMsg key={m.id} data={m.data} rating={m.rating} onRate={(r) => rate(m.id, r)} onRetry={retry} onSuggest={() => document.getElementById("q")?.focus()} />)}
               {loading && (
                 <div className="flex gap-3" role="status" aria-live="polite">
                   <Avatar />
@@ -273,10 +275,10 @@ function Chat() {
             <label htmlFor="q" className="sr-only">Escribe tu pregunta</label>
             <textarea id="q" rows={1} value={input} onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }}
-              placeholder="Pregunta algo, p. ej. «¿Cuándo es la sesión de IA?»" className="max-h-40 flex-1 resize-none bg-transparent py-2 text-sm outline-none placeholder:text-muted-foreground" />
+              placeholder="Pregunta lo que quieras" className="max-h-40 flex-1 resize-none bg-transparent py-2 text-sm outline-none placeholder:text-muted-foreground" />
             <button type="submit" disabled={!input.trim() || loading} aria-label="Enviar" className="grid h-9 w-9 place-items-center rounded-full bg-primary text-primary-foreground disabled:opacity-40"><ArrowUp className="h-4 w-4" /></button>
           </form>
-          <p className="mt-2 text-center text-xs text-muted-foreground">Ribbonflora es una IA y puede cometer errores. Revisa siempre la fuente.</p>
+          <p className="mt-2 text-center text-xs text-muted-foreground">AndyBox es una IA y puede cometer errores. Revisa siempre la fuente. Ocultamos correos, celulares y documentos.</p>
         </div>
       </main>
 
@@ -294,6 +296,25 @@ function Chat() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+// Párrafos y listas ("- ") de la respuesta, con **negrita**.
+function AnswerText({ text }: { text: string }) {
+  const blocks: { list: boolean; lines: string[] }[] = [];
+  for (const line of text.split("\n").map((l) => l.trim()).filter(Boolean)) {
+    const list = /^[-•*]\s+/.test(line);
+    const last = blocks.at(-1);
+    const clean = line.replace(/^[-•*]\s+/, "");
+    if (last && last.list && list) last.lines.push(clean);
+    else blocks.push({ list, lines: [clean] });
+  }
+  return (
+    <div className="space-y-2">
+      {blocks.map((b, i) => b.list
+        ? <ul key={i} className="list-disc space-y-0.5 pl-5">{b.lines.map((l, j) => <li key={j}>{bold(l)}</li>)}</ul>
+        : <p key={i}>{bold(b.lines[0] ?? "")}</p>)}
     </div>
   );
 }
@@ -326,32 +347,43 @@ function UserMsg({ text, disabled, onEdit }: { text: string; disabled: boolean; 
   );
 }
 
-function BotMsg({ data, rating, onRate, onRetry, onSuggest }: { data: BotData; rating?: "up" | "down" | undefined; onRate: (r: "up" | "down") => void; onRetry: (q: string) => void; onSuggest: (s: string) => void }) {
+function BotMsg({ data, rating, onRate, onRetry, onSuggest }: { data: BotData; rating?: "up" | "down" | undefined; onRate: (r: "up" | "down") => void; onRetry: (q: string) => void; onSuggest: () => void }) {
   return (
     <div className="flex gap-3">
       <Avatar />
       <div className="min-w-0 flex-1 text-[15px] leading-relaxed">
-        <p className="mb-1 text-xs text-muted-foreground">Ribbonflora · IA</p>
+        <p className="mb-1 text-xs text-muted-foreground">AndyBox · IA</p>
+        {data.kind !== "error" && data.altoImpacto && (
+          <p className="mb-2 flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm">
+            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+            <span><strong className="font-semibold">Tema de alto impacto.</strong> Esta respuesta es solo informativa: confírmala con un profesional antes de decidir.</span>
+          </p>
+        )}
         {data.kind === "answer" && (
           <>
-            <p>{bold(data.text)}</p>
+            <AnswerText text={data.text} />
             {data.bullets && <ul className="mt-2 list-disc space-y-0.5 pl-5">{data.bullets.map((b) => <li key={b}>{b}</li>)}</ul>}
-            <a href={data.source.url} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-2 rounded-xl border border-border bg-muted px-3 py-2 text-sm hover:bg-secondary">
-              <FileText className="h-4 w-4 text-primary" /><span className="text-muted-foreground">Fuente:</span><span className="font-medium underline underline-offset-2">{data.source.title}</span>
-            </a>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {(data.sources ?? (data.source ? [data.source] : [])).map((src) => (
+                <a key={src.url} href={src.url} target="_blank" rel="noopener noreferrer" className="inline-flex max-w-full items-center gap-2 rounded-xl border border-border bg-muted px-3 py-2 text-sm hover:bg-secondary">
+                  <FileText className="h-4 w-4 shrink-0 text-primary" /><span className="truncate font-medium underline underline-offset-2">{src.title}</span>
+                </a>
+              ))}
+            </div>
+            {data.aviso && <p className="mt-2 flex items-start gap-1.5 text-xs text-muted-foreground"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />{data.aviso}</p>}
           </>
         )}
         {data.kind === "unknown" && (
           <div className="rounded-2xl border border-border bg-muted p-4">
-            <p className="flex items-center gap-2 font-medium"><HelpCircle className="h-4 w-4 text-primary" /> No encontré esa información en mis documentos.</p>
+            <p className="flex items-center gap-2 font-medium"><HelpCircle className="h-4 w-4 text-primary" /> No encontré una respuesta confiable en internet.</p>
             <p className="mt-1 text-sm text-muted-foreground">Prefiero no inventar una respuesta. Prueba a reformular tu pregunta.</p>
-            <button onClick={() => onSuggest("¿Cuándo es la sesión de IA?")} className="mt-3 rounded-full border border-border bg-card px-3 py-1.5 text-sm hover:bg-secondary">Reformular la pregunta</button>
+            <button onClick={onSuggest} className="mt-3 rounded-full border border-border bg-card px-3 py-1.5 text-sm hover:bg-secondary">Reformular la pregunta</button>
           </div>
         )}
         {data.kind === "error" && (
           <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-4">
             <p className="flex items-center gap-2 font-medium text-destructive"><AlertTriangle className="h-4 w-4" /> El servicio no respondió.</p>
-            <p className="mt-1 text-sm text-muted-foreground">No es tu culpa: tuvimos un problema de conexión. Tu pregunta no se perdió.</p>
+            <p className="mt-1 text-sm text-muted-foreground">{data.message ?? "No es tu culpa: tuvimos un problema de conexión. Tu pregunta no se perdió."}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               <button onClick={() => onRetry(data.retry)} className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-sm text-primary-foreground"><RotateCcw className="h-3.5 w-3.5" /> Reintentar</button>
               <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-sm hover:bg-secondary"><UserRound className="h-3.5 w-3.5" /> Hablar con una persona</a>
