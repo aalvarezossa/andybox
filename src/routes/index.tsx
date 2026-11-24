@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, Bot, FileText, Flower2, RotateCcw, UserRound, AlertTriangle, HelpCircle, Plus, Moon, Sun, Ghost, ThumbsUp, ThumbsDown, Pencil, LogOut, X, MessageSquare, Menu, ShieldAlert, Info } from "lucide-react";
+import { ArrowUp, Bot, FileText, RotateCcw, UserRound, AlertTriangle, HelpCircle, Plus, Moon, Sun, Ghost, ThumbsUp, ThumbsDown, Pencil, LogOut, X, MessageSquare, Menu, ShieldAlert, Info } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
+import logoAsset from "@/assets/andybox-logo.png.asset.json";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
@@ -179,7 +180,7 @@ function Chat() {
     <>
       <div className="flex items-center justify-between px-2 py-1">
         <div className="flex items-center gap-2">
-          <Flower2 className="h-6 w-6 text-primary" />
+          <Logo className="h-8 w-8 shrink-0" />
           <span className="font-display text-xl font-semibold">AndyBox</span>
         </div>
         {menuOpen && <button onClick={() => setMenuOpen(false)} aria-label="Cerrar menú" className="rounded-lg p-1 hover:bg-secondary md:hidden"><X className="h-4 w-4" /></button>}
@@ -230,7 +231,7 @@ function Chat() {
         <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b border-border px-3 py-2.5 sm:px-4 sm:py-3 md:flex md:justify-between">
           <div className="flex min-w-0 items-center gap-2 md:hidden">
             <button onClick={() => setMenuOpen(true)} aria-label="Abrir historial" className="shrink-0 rounded-lg p-1.5 hover:bg-muted"><Menu className="h-5 w-5" /></button>
-            <Flower2 className="h-5 w-5 shrink-0 text-primary" /><span className="truncate font-display font-semibold">AndyBox</span>
+            <Logo className="h-7 w-7 shrink-0" /><span className="truncate font-display font-semibold">AndyBox</span>
           </div>
           <span className="hidden items-center gap-1.5 rounded-full bg-secondary px-3 py-1 text-xs font-medium text-secondary-foreground md:inline-flex">
             <Bot className="h-3.5 w-3.5" /> Asistente con IA
@@ -257,7 +258,7 @@ function Chat() {
               </div>
             ) : (
               <div className="mx-auto flex min-h-full max-w-2xl flex-col items-center justify-center px-4 py-8 text-center">
-                <div className={`mb-4 rounded-full bg-secondary p-4 shadow-soft ${kbOpen ? "hidden" : ""}`}><Flower2 className="h-8 w-8 text-primary" /></div>
+                <div className={`mb-4 rounded-full bg-secondary p-4 shadow-soft ${kbOpen ? "hidden" : ""}`}><Logo className="h-12 w-12" /></div>
                 <h1 className="text-balance font-display text-2xl font-semibold sm:text-3xl">{user ? `¿En qué te ayudo hoy, ${name.split(" ")[0]}?` : "¿En qué te ayudo hoy?"}</h1>
                 <p className="mt-2 text-sm text-muted-foreground">Soy AndyBox, un asistente de IA. Busco en internet y te cuento de dónde salió cada respuesta.</p>
                 <div className="mt-6 grid w-full gap-2.5 sm:mt-8 sm:grid-cols-2 sm:gap-3">
@@ -313,7 +314,7 @@ function Chat() {
         <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/40 p-4" onClick={() => setLoginOpen(false)}>
           <div role="dialog" aria-modal="true" aria-labelledby="login-title" className="relative w-full max-w-sm rounded-3xl border border-border bg-card p-6 text-center shadow-soft" onClick={(e) => e.stopPropagation()}>
             <button onClick={() => setLoginOpen(false)} aria-label="Cerrar" className="absolute right-3 top-3 rounded-full p-1.5 hover:bg-muted"><X className="h-4 w-4" /></button>
-            <Flower2 className="mx-auto h-8 w-8 text-primary" />
+            <Logo className="mx-auto h-12 w-12" />
             <h2 id="login-title" className="mt-3 font-display text-2xl font-semibold">Inicia sesión</h2>
             <p className="mt-1 text-sm text-muted-foreground">Enlaza tu cuenta para conservar tus conversaciones.</p>
             <Button type="button" onClick={signInGoogle} className="mt-6 h-10 w-full gap-[10px] rounded-full border border-[#747775] bg-[#FFFFFF] px-3 text-[14px] font-medium leading-5 text-[#1F1F1F] hover:bg-[#F2F2F2] dark:border-[#8E918F] dark:bg-[#131314] dark:text-[#E3E3E3] dark:hover:bg-[#1E1F20]">
@@ -346,8 +347,12 @@ function AnswerText({ text }: { text: string }) {
   );
 }
 
+function Logo({ className }: { className: string }) {
+  return <img src={logoAsset.url} alt="" width={256} height={256} className={`object-contain ${className}`} />;
+}
+
 function Avatar() {
-  return <div className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground sm:h-8 sm:w-8"><Flower2 className="h-4 w-4" /></div>;
+  return <Logo className="h-7 w-7 shrink-0 sm:h-8 sm:w-8" />;
 }
 
 function UserMsg({ text, disabled, onEdit }: { text: string; disabled: boolean; onEdit: (t: string) => void }) {

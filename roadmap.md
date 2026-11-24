@@ -3,3 +3,4 @@
 - [x] Chat cómodo en móvil con el teclado abierto
 - [x] Corregir el error del chat en celulares
 - [x] Publicar con la dirección andybox.lovable.app
+- [x] Cambiar el ícono de la flor por el escudo (historial, respuestas y favicon)
