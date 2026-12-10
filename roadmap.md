@@ -4,4 +4,6 @@
 - [x] Corregir el error del chat en celulares
 - [x] Publicar con la dirección andybox.lovable.app
 - [x] Cambiar el ícono de la flor por el escudo (historial, respuestas y favicon)
-- [ ] Preparar OpenRouter con ERNIE gratuito exacto: revisar ficha, catálogo y endpoints; presentar plan y configuración segura sin activar la integración (pendiente de aprobación, clave y disponibilidad verificable).
+- [x] Revisar ficha, catálogo, endpoints y configuración segura de OpenRouter.
+- [x] Implementar OpenRouter con ERNIE gratuito exacto en desarrollo, conservar búsqueda y NDJSON y ejecutar pruebas; no publicar en producción.
+- [ ] Verificar una respuesta real completa de ERNIE con fuentes: bloqueado por HTTP 404 de OpenRouter para la variante gratuita exacta; no sustituir el modelo.
