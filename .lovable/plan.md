@@ -5,8 +5,11 @@
 - AndyBox usa Lovable Cloud y un servidor TanStack Start. El navegador envía preguntas a `POST /api/chat`; `chat.server.ts` llama al modelo mediante Lovable y devuelve eventos NDJSON.
 - La búsqueda actual es `provider.tools.webSearch({})` sobre Responses; el servicio ejecuta la búsqueda y proporciona las fuentes. No es una herramienta genérica que pueda trasladarse directamente a ERNIE.
 - Los secretos se guardan cifrados mediante Lovable, no en archivos del repositorio. Está configurada `LOVABLE_API_KEY`; **no está configurada `OPENROUTER_API_KEY`**.
-- El catálogo público de OpenRouter consultado en esta revisión contiene `baidu/ernie-5.5-flash-preview`, pero **no contiene `baidu/ernie-5.5-flash-preview:free`**. La variante sin sufijo no cumple tu requisito y no se usará.
-- Preparar la integración no significa activarla. AndyBox seguirá con su funcionamiento actual hasta verificar la clave, la disponibilidad de la variante gratuita exacta y las pruebas. No sustituiremos ERNIE automáticamente por otro modelo, ni siquiera gratuito.
+- La [ficha oficial de la variante exacta](https://openrouter.ai/baidu/ernie-5.5-flash-preview:free) existe y confirma precio cero. Dos consultas a `/api/v1/models`, la segunda solicitando no usar caché, omitieron `baidu/ernie-5.5-flash-preview:free` y solo incluyeron la variante de pago sin sufijo.
+- La consulta específica a `GET /api/v1/models/baidu/ernie-5.5-flash-preview:free/endpoints` respondió HTTP 200 y reconoció el identificador exacto y texto de entrada/salida, pero devolvió **`endpoints: []`**. Por tanto, existe la ficha, pero esa respuesta no anuncia proveedores disponibles ni precios de sus endpoints. No equivale a una prueba de generación fallida.
+- La conclusión anterior de que el modelo no existía fue demasiado categórica: se basó solo en la lista general. No podemos determinar por qué OpenRouter omite esa variante; no atribuiremos la discrepancia a caché, región o retirada sin evidencia.
+- Podemos implementar la llamada oficial con el identificador exacto. La transmisión está documentada por OpenRouter, pero su funcionamiento real con esta variante y su tool calling quedan pendientes de verificación autenticada. La migración propuesta no necesita tool calling de ERNIE para buscar.
+- Preparar la integración no significa activarla. AndyBox seguirá con su funcionamiento actual hasta verificar la clave, la elegibilidad gratuita y disponibilidad de la variante exacta y las pruebas. No sustituiremos ERNIE automáticamente por otro modelo, ni siquiera gratuito.
 
 ## Configuración segura de la clave
 
@@ -22,8 +25,9 @@
 
 - Consultar `https://openrouter.ai/api/v1/models` y validar su respuesta.
 - Admitir únicamente identificadores terminados en `:free`, entrada y salida de texto y precios de entrada y salida presentes, numéricos y exactamente cero. Rechazar campos ausentes o valores inválidos; no basta con que el nombre diga “free”. Rechazar también cargos adicionales declarados distintos de cero.
-- Usar una caché breve y volver a comprobar la elegibilidad antes de generar. Si no se puede verificar, rechazar la generación de OpenRouter, sin recurrir a modelos de pago.
-- Mantener como modelo solicitado `baidu/ernie-5.5-flash-preview:free`. Mostrar su indisponibilidad mientras no figure como elegible.
+- Usar una caché breve y volver a comprobar la elegibilidad antes de generar. Si la lista general omite el modelo solicitado, consultar además su ruta oficial de endpoints usando el identificador exacto; no concluir que no existe por su ausencia en la lista.
+- Exigir datos oficiales verificables de precios cero y proveedores disponibles antes de generar. Si la consulta específica sigue sin endpoints o sin precios verificables, informar que no se pudo verificar disponibilidad/gratuidad y bloquear la llamada, sin recurrir a modelos de pago. La ficha HTML no reemplazará la validación de precios en el servidor.
+- Mantener como modelo solicitado `baidu/ernie-5.5-flash-preview:free`. Mostrar su estado pendiente de verificación mientras no sea elegible; no seleccionar automáticamente otro modelo.
 - Añadir un selector discreto de modelos gratuitos en los controles existentes, sin rediseñar el chat; se habilitará con la integración verificada. La selección del navegador se validará otra vez en el servidor.
 
 ### 2. Separar búsqueda y redacción
@@ -56,7 +60,7 @@ Pregunta e historial con datos personales ocultos
 | Archivo | Cambio |
 | --- | --- |
 | `src/lib/openrouter-catalog.ts` (nuevo) | Validación pura de modelos gratuitos y sus precios. |
-| `src/lib/openrouter.server.ts` (nuevo) | Consulta del catálogo, validación de clave y llamada oficial con adaptación de la transmisión. |
+| `src/lib/openrouter.server.ts` (nuevo) | Consulta general y específica de endpoints, validación de clave y llamada oficial con adaptación de la transmisión. |
 | `src/lib/busqueda.server.ts` (nuevo) | Búsqueda Lovable y extracción de evidencias y fuentes originales. |
 | `src/lib/chat.server.ts` | Orquestar las dos etapas, mantener el flujo actual desactivado el cambio y normalizar errores. |
 | `src/routes/api/chat.ts` | Pasar la selección validada al generador, conservando el transporte NDJSON. |
@@ -77,8 +81,8 @@ No se necesitan tablas, migraciones, Edge Functions ni cambios en estilos, logot
 1. Ejecutar pruebas de elegibilidad: aceptar solo `:free` con precios cero; rechazar la variante de ERNIE sin sufijo, un modelo de pago, precios ausentes y contenido no textual.
 2. Probar con respuestas simuladas la fragmentación de OpenRouter, estados, evento final, errores después de empezar y conservación de fuentes. Estas pruebas no demuestran una conexión real.
 3. Ejecutar las pruebas actuales de privacidad, limpieza y navegación.
-4. Verificar la clave sin generación. Reconsultar el catálogo: si ERNIE gratuito sigue ausente, mantener bloqueada la activación y explicarlo; no probar la variante de pago.
+4. Verificar la clave sin generación. Reconsultar la lista general y los endpoints de ERNIE gratuito exacto: si no se anuncian proveedores o no se pueden validar precios cero, mantener bloqueada la activación y explicarlo; no probar la variante de pago. Añadir una prueba de la discrepancia: modelo omitido en la lista y reconocido por la consulta específica con endpoints vacíos.
 5. Solo cuando ambos requisitos estén verificados, realizar preguntas reales sobre información actual, seguimiento, datos personales, alto impacto y una pregunta sin evidencia confiable. Confirmar la respuesta y las fuentes en pantalla, también en móvil.
 6. Activar únicamente tras superar esas comprobaciones. Mantener una configuración reversible hacia el flujo anterior, no un fallback automático durante errores de OpenRouter.
 
-**Resultado por ahora:** propuesta y comprobación del catálogo/secretos; ningún cambio en el funcionamiento de AndyBox y ninguna integración activada. La activación está bloqueada por la clave pendiente y la ausencia actual del modelo gratuito exacto.
+**Resultado por ahora:** propuesta y comprobación del catálogo, ficha, endpoints y secretos; ningún cambio en el funcionamiento de AndyBox y ninguna integración activada. La activación está bloqueada por la clave pendiente y la disponibilidad/gratuidad aún no verificables mediante endpoints de la variante exacta, no por inexistencia de su ficha.
