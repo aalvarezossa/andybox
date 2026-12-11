@@ -1,4 +1,5 @@
 <!-- LOVABLE:BEGIN -->
+
 > [!IMPORTANT]
 > This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
 > published git history — force pushing, or rebasing/amending/squashing commits
@@ -27,6 +28,7 @@ use the editor.
   `LOVABLE_API_KEY`. When Lovable does not provide one, users can bring their
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
+
 <!-- LOVABLE:END -->
 
 ## Project rules
@@ -35,4 +37,4 @@ use the editor.
 - Answer-text cleanup (link removal, holding back unfinished text while streaming) lives in the pure `src/lib/respuesta.ts`, tested in `src/test/respuesta.test.ts`. Why: partial text must never show the no-answer keyword or broken links.
 - Privacy masking, high-impact detection and the source notice live as pure functions in `src/lib/privacidad.ts`, tested in `src/test/privacidad.test.ts`. Why: browser and server share one tested set of rules.
 - The chat shell is sized and positioned from `useKeyboardViewport` (`src/hooks/use-keyboard-viewport.ts`, based on `window.visualViewport`), with `h-dvh` only as the pre-hydration fallback. Why: iOS does not shrink the page when the on-screen keyboard opens, so CSS units alone leave the composer hidden.
-- Per the explicit OpenRouter integration request, `busqueda.server.ts` keeps Lovable's native search and original citations, while `openrouter.server.ts` generates only with the requested free ERNIE model; neither stage falls back to another model. Why: preserve evidence provenance and prevent paid substitutions without changing the chat's NDJSON or UI.
+- Per the explicit temporary OpenRouter request, `busqueda.server.ts` keeps Lovable's native search and original citations, while `openrouter.server.ts` generates exclusively with Muse Ember's exact free slug after verifying zero-priced endpoint tags, with provider allowlisting, zero max prices and no fallback; retain `ERNIE_MODEL` for manual restoration only. Why: preserve evidence provenance and prevent paid substitutions without changing NDJSON or UI.

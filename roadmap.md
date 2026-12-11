@@ -6,4 +6,6 @@
 - [x] Cambiar el ícono de la flor por el escudo (historial, respuestas y favicon)
 - [x] Revisar ficha, catálogo, endpoints y configuración segura de OpenRouter.
 - [x] Implementar OpenRouter con ERNIE gratuito exacto en desarrollo, conservar búsqueda y NDJSON y ejecutar pruebas; no publicar en producción.
-- [ ] Verificar una respuesta real completa de ERNIE con fuentes: bloqueado por HTTP 404 de OpenRouter para la variante gratuita exacta; no sustituir el modelo.
+- [ ] Recuperar ERNIE manualmente cuando OpenRouter restaure sus proveedores gratuitos; actualmente bloqueado por HTTP 404.
+- [ ] Implementar temporalmente Muse Ember gratuito con verificación de precios y sin alternativas ni despliegue.
+- [ ] Ejecutar pruebas automatizadas y tres consultas reales; verificar interfaz, fuentes y costo de OpenRouter.

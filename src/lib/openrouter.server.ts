@@ -1,7 +1,45 @@
 import { z } from "zod";
 
-export const OPENROUTER_MODEL = "baidu/ernie-5.5-flash-preview:free";
+// Configuración anterior, conservada para una recuperación manual cuando vuelva a estar disponible.
+export const ERNIE_MODEL = "baidu/ernie-5.5-flash-preview:free";
+export const OPENROUTER_MODEL = "meta/muse-ember-1.1:free";
 const URL_CHAT = "https://openrouter.ai/api/v1/chat/completions";
+
+const endpointsSchema = z.object({
+  data: z.object({
+    id: z.literal(OPENROUTER_MODEL),
+    endpoints: z.array(
+      z.object({
+        model_id: z.literal(OPENROUTER_MODEL),
+        tag: z.string().min(1),
+        pricing: z.object({ prompt: z.string().min(1), completion: z.string().min(1) }),
+      }),
+    ),
+  }),
+});
+
+/** Comprobar precios antes de cada generación; ante datos ausentes o no verificables, no generar. */
+export async function proveedoresGratuitos(): Promise<string[]> {
+  try {
+    const response = await fetch(
+      `https://openrouter.ai/api/v1/models/${OPENROUTER_MODEL}/endpoints`,
+      {
+        cache: "no-store",
+        redirect: "manual",
+      },
+    );
+    if (!response.ok) throw new OpenRouterError(response.status);
+    const catalog = endpointsSchema.parse(await response.json());
+    const tags = catalog.data.endpoints
+      .filter(({ pricing }) => Number(pricing.prompt) === 0 && Number(pricing.completion) === 0)
+      .map(({ tag }) => tag);
+    if (!tags.length) throw new OpenRouterError(412);
+    return [...new Set(tags)];
+  } catch (error) {
+    if (error instanceof OpenRouterError) throw error;
+    throw new OpenRouterError(412);
+  }
+}
 
 export type RouterMessage = { role: "system" | "user" | "assistant"; content: string };
 
@@ -35,6 +73,7 @@ const chunkSchema = z
 export async function* redactarOpenRouter(messages: RouterMessage[]): AsyncGenerator<string> {
   const key = process.env["OPENROUTER_API_KEY"];
   if (!key) throw new OpenRouterError(401);
+  const only = await proveedoresGratuitos();
 
   let response: Response;
   try {
@@ -46,7 +85,7 @@ export async function* redactarOpenRouter(messages: RouterMessage[]): AsyncGener
         messages,
         stream: true,
         // Incluso si cambia el enrutamiento del servicio, no admitir proveedores de pago.
-        provider: { allow_fallbacks: false, max_price: { prompt: 0, completion: 0 } },
+        provider: { only, allow_fallbacks: false, max_price: { prompt: 0, completion: 0 } },
       }),
       redirect: "manual",
     });
@@ -127,10 +166,12 @@ export function errorOpenRouter(error: unknown): string {
   if (status === 400)
     return "OpenRouter rechazó la configuración de la solicitud. No se utilizó otro modelo; revisa la integración.";
   if ([404, 408, 503].includes(status))
-    return "El modelo ERNIE gratuito no está disponible en OpenRouter en este momento. No se utilizó otro modelo.";
+    return "El modelo Muse Ember gratuito no está disponible en OpenRouter en este momento. No se utilizó otro modelo.";
+  if (status === 412)
+    return "No pudimos verificar proveedores con precios de entrada y salida cero para Muse Ember. No se envió una solicitud de generación.";
   if (status === 402)
     return "OpenRouter rechazó la solicitud por sus condiciones de saldo o uso. No se utilizó ningún modelo de pago.";
   if (status === 422)
-    return "ERNIE no pudo completar una respuesta suficiente. Prueba a reformular la pregunta.";
+    return "Muse Ember no pudo completar una respuesta suficiente. Prueba a reformular la pregunta.";
   return "No pudimos completar la conexión con OpenRouter. Tu pregunta no se perdió; puedes reintentar.";
 }
