@@ -7,5 +7,5 @@
 - [x] Revisar ficha, catálogo, endpoints y configuración segura de OpenRouter.
 - [x] Implementar OpenRouter con ERNIE gratuito exacto en desarrollo, conservar búsqueda y NDJSON y ejecutar pruebas; no publicar en producción.
 - [ ] Recuperar ERNIE manualmente cuando OpenRouter restaure sus proveedores gratuitos; actualmente bloqueado por HTTP 404.
-- [ ] Implementar temporalmente Muse Ember gratuito con verificación de precios y sin alternativas ni despliegue.
-- [ ] Ejecutar pruebas automatizadas y tres consultas reales; verificar interfaz, fuentes y costo de OpenRouter.
+- [x] Implementar temporalmente Muse Ember gratuito con verificación de precios y sin alternativas ni despliegue.
+- [x] Ejecutar pruebas automatizadas (41 aprobadas) y tres consultas reales con fuentes y costo cero de OpenRouter; verificar una respuesta en la interfaz sin errores ni desbordamiento.
