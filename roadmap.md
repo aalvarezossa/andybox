@@ -9,3 +9,4 @@
 - [ ] Recuperar ERNIE manualmente cuando OpenRouter restaure sus proveedores gratuitos; actualmente bloqueado por HTTP 404.
 - [x] Implementar temporalmente Muse Ember gratuito con verificación de precios y sin alternativas ni despliegue.
 - [x] Ejecutar pruebas automatizadas (41 aprobadas) y tres consultas reales con fuentes y costo cero de OpenRouter; verificar una respuesta en la interfaz sin errores ni desbordamiento.
+- [x] Cambiar el modelo gratuito a Nemotron 3.5 Super VL por el 429 de Muse Ember; sin desplegar.

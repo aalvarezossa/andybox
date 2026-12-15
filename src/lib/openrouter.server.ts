@@ -2,7 +2,9 @@ import { z } from "zod";
 
 // Configuración anterior, conservada para una recuperación manual cuando vuelva a estar disponible.
 export const ERNIE_MODEL = "baidu/ernie-5.5-flash-preview:free";
-export const OPENROUTER_MODEL = "meta/muse-ember-1.1:free";
+// Muse Ember: sus proveedores gratuitos devolvían 429 por límite compartido (dic. 2026).
+export const MUSE_EMBER_MODEL = "meta/muse-ember-1.1:free";
+export const OPENROUTER_MODEL = "nvidia/nemotron-3.5-super-vl:free";
 const URL_CHAT = "https://openrouter.ai/api/v1/chat/completions";
 
 const endpointsSchema = z.object({
@@ -166,12 +168,12 @@ export function errorOpenRouter(error: unknown): string {
   if (status === 400)
     return "OpenRouter rechazó la configuración de la solicitud. No se utilizó otro modelo; revisa la integración.";
   if ([404, 408, 503].includes(status))
-    return "El modelo Muse Ember gratuito no está disponible en OpenRouter en este momento. No se utilizó otro modelo.";
+    return "El modelo gratuito no está disponible en OpenRouter en este momento. No se utilizó otro modelo.";
   if (status === 412)
-    return "No pudimos verificar proveedores con precios de entrada y salida cero para Muse Ember. No se envió una solicitud de generación.";
+    return "No pudimos verificar proveedores con precios de entrada y salida cero para el modelo gratuito. No se envió una solicitud de generación.";
   if (status === 402)
     return "OpenRouter rechazó la solicitud por sus condiciones de saldo o uso. No se utilizó ningún modelo de pago.";
   if (status === 422)
-    return "Muse Ember no pudo completar una respuesta suficiente. Prueba a reformular la pregunta.";
+    return "El modelo no pudo completar una respuesta suficiente. Prueba a reformular la pregunta.";
   return "No pudimos completar la conexión con OpenRouter. Tu pregunta no se perdió; puedes reintentar.";
 }

@@ -29,10 +29,10 @@ const freeEndpoints = () =>
   new Response(
     JSON.stringify({
       data: {
-        id: "meta/muse-ember-1.1:free",
+        id: "nvidia/nemotron-3.5-super-vl:free",
         endpoints: [
           {
-            model_id: "meta/muse-ember-1.1:free",
+            model_id: "nvidia/nemotron-3.5-super-vl:free",
             tag: "meta",
             pricing: { prompt: "0", completion: "0" },
           },
@@ -67,8 +67,8 @@ describe("API oficial de OpenRouter", () => {
       new Response(
         JSON.stringify({
           data: {
-            id: "meta/muse-ember-1.1:free",
-            endpoints: [{ model_id: "meta/muse-ember-1.1:free", tag: "meta", pricing }],
+            id: "nvidia/nemotron-3.5-super-vl:free",
+            endpoints: [{ model_id: "nvidia/nemotron-3.5-super-vl:free", tag: "meta", pricing }],
           },
         }),
       ),
@@ -86,15 +86,15 @@ describe("API oficial de OpenRouter", () => {
         new Response(
           JSON.stringify({
             data: {
-              id: "meta/muse-ember-1.1:free",
+              id: "nvidia/nemotron-3.5-super-vl:free",
               endpoints: [
                 {
-                  model_id: "meta/muse-ember-1.1:free",
+                  model_id: "nvidia/nemotron-3.5-super-vl:free",
                   tag: "gratis",
                   pricing: { prompt: "0", completion: "0" },
                 },
                 {
-                  model_id: "meta/muse-ember-1.1:free",
+                  model_id: "nvidia/nemotron-3.5-super-vl:free",
                   tag: "pago",
                   pricing: { prompt: "1", completion: "1" },
                 },
@@ -109,7 +109,7 @@ describe("API oficial de OpenRouter", () => {
     const init = request.mock.calls[1]?.[1] as RequestInit;
     expect(JSON.parse(String(init.body)).provider.only).toEqual(["gratis"]);
   });
-  it("envía exclusivamente el identificador Muse Ember free, sin alternativas y con precios máximos cero", async () => {
+  it("envía exclusivamente el identificador gratuito configurado, sin alternativas y con precios máximos cero", async () => {
     vi.stubEnv("OPENROUTER_API_KEY", "clave-ficticia-de-prueba");
     const request = routerFetch(sse([frame("Sí", "stop"), "data: [DONE]\n\n"]));
     vi.stubGlobal("fetch", request);
@@ -120,7 +120,7 @@ describe("API oficial de OpenRouter", () => {
     expect(call[0]).toBe("https://openrouter.ai/api/v1/chat/completions");
     const init = call[1] as RequestInit;
     const body = JSON.parse(String(init.body));
-    expect(body.model).toBe("meta/muse-ember-1.1:free");
+    expect(body.model).toBe("nvidia/nemotron-3.5-super-vl:free");
     expect(body.models).toBeUndefined();
     expect(body.provider).toEqual({
       only: ["meta"],
